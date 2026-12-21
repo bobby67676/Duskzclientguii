@@ -9,7 +9,7 @@ final class ClickTracker {
     private final Deque<Long> clicks = new ArrayDeque<>();
     private boolean wasDown;
     void tick(Minecraft client) {
-        long window = client.getWindow().getWindow();
+        long window = client.getWindow().handle();
         boolean down = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
         long now = System.currentTimeMillis();
         if (down && !wasDown && client.screen == null) clicks.addLast(now);
