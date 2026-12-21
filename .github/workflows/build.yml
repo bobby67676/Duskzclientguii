@@ -1,0 +1,31 @@
+name: Build mod JAR
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build
+        working-directory: duskz-client
+        run: ./gradlew build --no-daemon
+      - name: Upload mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: duskz-client-mod
+          path: |
+            duskz-client/build/libs/*.jar
+            !duskz-client/build/libs/*-sources.jar
+            !duskz-client/build/libs/*-dev.jar
+          if-no-files-found: error
