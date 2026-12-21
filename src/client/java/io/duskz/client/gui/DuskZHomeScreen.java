@@ -5,6 +5,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
@@ -25,6 +26,6 @@ public final class DuskZHomeScreen extends Screen {
         super.render(g,mx,my,delta);
     }
     @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event,boolean doubled){if(event.button()==0){int x=(width-250)/2;if(event.x()>=x&&event.x()<=x+250){if(event.y()>=height/2+8&&event.y()<=height/2+40){Minecraft.getInstance().setScreen(new ClickGuiScreen());return true;}if(event.y()>=height/2+51&&event.y()<=height/2+83){onClose();return true;}}}return super.mouseClicked(event,doubled);}
-    @Override public boolean keyPressed(int keyCode,int scanCode,int modifiers){if(keyCode==GLFW.GLFW_KEY_ESCAPE){onClose();return true;}return super.keyPressed(keyCode,scanCode,modifiers);}
+    @Override public boolean keyPressed(KeyEvent event){if(event.key()==GLFW.GLFW_KEY_ESCAPE){onClose();return true;}return super.keyPressed(event);}
     @Override public boolean isPauseScreen(){return false;}
 }

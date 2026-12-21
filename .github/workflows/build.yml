@@ -86,7 +86,28 @@ jobs:
           path: |
             build.log
             diag.log
+            api.log
           if-no-files-found: ignore
+
+      - name: Inspect Minecraft 1.21.11 API signatures
+        if: always() && steps.build.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          set +e
+          {
+            MCJAR=$(find ~/.gradle/caches/fabric-loom .gradle -name 'minecraft-merged-named*.jar' 2>/dev/null | head -n1)
+            [ -z "$MCJAR" ] && MCJAR=$(find ~/.gradle/caches/fabric-loom .gradle -name '*named*.jar' 2>/dev/null | head -n1)
+            echo "MCJAR=$MCJAR"
+            ls ~/.gradle/caches/fabric-loom/ 2>/dev/null
+            javap -classpath "$MCJAR" net.minecraft.client.input.CharacterEvent net.minecraft.client.input.KeyEvent 2>&1
+            javap -classpath "$MCJAR" net.minecraft.client.gui.screens.Screen 2>&1 | grep -E "keyPressed|charTyped|mouseClicked|mouseScrolled"
+            javap -classpath "$MCJAR" net.minecraft.client.KeyMapping 2>&1 | head -n 45
+            unzip -l "$MCJAR" 2>/dev/null | grep -E "KeyMapping|platform/Window|InputConstants" | head -n 40
+            javap -classpath "$MCJAR" com.mojang.blaze3d.platform.Window 2>&1 | grep -E "long|Window\("
+            javap -classpath "$MCJAR" 'com.mojang.blaze3d.platform.InputConstants$Type' 2>&1 | head -n 30
+            javap -classpath "$MCJAR" net.minecraft.resources.ResourceKey 2>&1 | grep -E "identifier|location"
+            javap -classpath "$MCJAR" net.minecraft.resources.Identifier 2>&1 | grep -E "getPath|path\(\)"
+          } 2>&1 | tee api.log
 
       - name: Report build failure details
         if: always() && steps.build.outcome == 'failure'
@@ -106,6 +127,7 @@ jobs:
                   return ""
 
           diag = read("diag.log")
+          api = read("api.log")
           log = read("build.log")
           lines = log.splitlines()
           # Keep the FAILURE/what-went-wrong section if present, else tail.
@@ -115,7 +137,7 @@ jobs:
                   excerpt_lines = lines[max(0, i - 5): i + 80]
                   break
           excerpt = "\n".join(excerpt_lines)
-          full = ("== DIAG ==\n" + diag + "\n\n== BUILD LOG EXCERPT ==\n" + excerpt)[-60000:]
+          full = ("== DIAG ==\n" + diag + "\n\n== BUILD LOG EXCERPT ==\n" + excerpt + "\n\n== API INSPECTION ==\n" + api)[-60000:]
 
           # 1) Job summary (visible on the run page)
           try:
