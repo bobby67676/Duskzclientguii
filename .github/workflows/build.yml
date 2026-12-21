@@ -19,7 +19,14 @@ jobs:
           java-version: '21'
       - name: Build
         working-directory: duskz-client
-        run: ./gradlew build --no-daemon
+        run: |
+          set -o pipefail
+          ./gradlew build --no-daemon 2>&1 | tee build-output.log
+      - name: Report build errors
+        if: failure()
+        working-directory: duskz-client
+        run: |
+          tail -100 build-output.log | while IFS= read -r line; do echo "::error::$line"; done
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
