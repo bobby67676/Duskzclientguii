@@ -29,36 +29,17 @@ loom {
 }
 
 val fabricVersion = project.property("fabric_version") as String
-val imguiVersion = project.property("imgui_version") as String
 
 dependencies {
     minecraft("com.mojang:minecraft:${project.property("minecraft_version")}")
     mappings(loom.officialMojangMappings())
     modImplementation("net.fabricmc:fabric-loader:${project.property("loader_version")}")
     modImplementation("net.fabricmc.fabric-api:fabric-api:$fabricVersion")
-    modCompileOnly("maven.modrinth:litematica:${project.property("litematica_version")}")
-    modCompileOnly("maven.modrinth:malilib:${project.property("malilib_version")}")
-
-    listOf(
-        "fabric-api-base",
-        "fabric-key-binding-api-v1",
-        "fabric-lifecycle-events-v1",
-        "fabric-rendering-fluids-v1",
-        "fabric-resource-loader-v0",
-        "fabric-resource-loader-v1",
-        "fabric-screen-api-v1",
-    ).forEach { include(fabricApi.module(it, fabricVersion)) }
-
-    listOf(
-        "imgui-java-binding",
-        "imgui-java-lwjgl3",
-        "imgui-java-natives-linux",
-        "imgui-java-natives-macos",
-        "imgui-java-natives-windows",
-    ).forEach {
-        implementation("io.github.spair:$it:$imguiVersion")
-        include("io.github.spair:$it:$imguiVersion")
-    }
+    // Note: the full Fabric API jar above already provides every API module this
+    // mod uses (key bindings, lifecycle events, HUD rendering). Earlier revisions
+    // also bundled individual fabric-api modules plus unused ImGui/Litematica/
+    // MaLiLib dependencies; those were removed because no source file imports
+    // them, and bundling them only risked breaking resolution on new MC versions.
 }
 
 tasks {
