@@ -23,20 +23,46 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
           cache: gradle
 
+      - name: Diagnose dependency availability
+        continue-on-error: true
+        run: |
+          set +e
+          {
+            for v in 9.4.1 9.3.1 9.2.1 9.2.0 9.1.0 8.14.3 8.14.2; do
+              code=$(curl -sIL -o /dev/null -w '%{http_code}' "https://services.gradle.org/distributions/gradle-${v}-bin.zip")
+              echo "DIAG gradle-${v}: HTTP ${code}"
+            done
+            echo "DIAG loom (fabric-loom artifact, latest):"
+            curl -s "https://maven.fabricmc.net/net/fabricmc/fabric-loom/maven-metadata.xml" | grep -o '<version>[^<]*</version>' | tail -25
+            echo "DIAG loom plugin marker (latest):"
+            curl -s "https://maven.fabricmc.net/fabric-loom/fabric-loom.gradle.plugin/maven-metadata.xml" | grep -o '<version>[^<]*</version>' | tail -25
+            echo "DIAG fabric-loader (latest):"
+            curl -s "https://maven.fabricmc.net/net/fabricmc/fabric-loader/maven-metadata.xml" | grep -o '<version>[^<]*</version>' | tail -15
+            echo "DIAG fabric-api for 1.21.11 (latest):"
+            curl -s "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml" | grep -o '<version>[^<]*</version>' | grep '1\.21\.11' | tail -15
+            echo "DIAG fabric-api (latest overall):"
+            curl -s "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml" | grep -o '<version>[^<]*</version>' | tail -10
+            echo "DIAG minecraft 1.21.x releases (newest first):"
+            curl -s "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json" | python3 -c "import json,sys; vs=json.load(sys.stdin)['versions']; print(' '.join(v['id'] for v in vs if v['id'].startswith('1.21.') and v['type']=='release'))"
+          } 2>&1 | tee diag.log
+
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
       - name: Build the mod JAR
-        run: ./gradlew build --stacktrace --no-daemon
+        id: build
+        run: |
+          set -o pipefail
+          ./gradlew build --stacktrace --no-daemon 2>&1 | tee build.log
 
       - name: List built JARs
         run: ls -lh build/libs/
@@ -51,8 +77,75 @@ jobs:
             !build/libs/*-dev.jar
           if-no-files-found: error
 
+      - name: Upload build log
+        if: always() && steps.build.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: |
+            build.log
+            diag.log
+          if-no-files-found: ignore
+
+      - name: Report build failure details
+        if: always() && steps.build.outcome == 'failure'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          GH_SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, json, urllib.request
+
+          def read(p):
+              try:
+                  return pathlib.Path(p).read_text(errors="replace")
+              except Exception:
+                  return ""
+
+          diag = read("diag.log")
+          log = read("build.log")
+          lines = log.splitlines()
+          # Keep the FAILURE/what-went-wrong section if present, else tail.
+          excerpt_lines = lines[-160:]
+          for i, l in enumerate(lines):
+              if "What went wrong" in l or l.startswith("FAILURE:"):
+                  excerpt_lines = lines[max(0, i - 5): i + 80]
+                  break
+          excerpt = "\n".join(excerpt_lines)
+          full = ("== DIAG ==\n" + diag + "\n\n== BUILD LOG EXCERPT ==\n" + excerpt)[-60000:]
+
+          # 1) Job summary (visible on the run page)
+          try:
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+                  f.write("## Build failure details\n\n```\n" + full[-12000:] + "\n```\n")
+          except Exception as e:
+              print("summary write failed:", e)
+
+          # 2) Single error annotation (readable via the GitHub API)
+          msg = full[-7000:].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::error title=DuskZ build failure::Build log excerpt:%0A{msg}")
+
+          # 3) Commit comment (readable via the GitHub API)
+          try:
+              body = "Automatically posted build diagnostics for this commit:\n\n```\n" + full + "\n```"
+              payload = json.dumps({"body": body}).encode()
+              req = urllib.request.Request(
+                  f"https://api.github.com/repos/{os.environ['GH_REPO']}/commits/{os.environ['GH_SHA']}/comments",
+                  data=payload, method="POST",
+                  headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                           "Accept": "application/vnd.github+json",
+                           "Content-Type": "application/json"})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  print("commit comment posted:", r.status)
+          except Exception as e:
+              print("commit comment failed (non-fatal):", e)
+          PY
+
       - name: Publish GitHub Release (tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') && steps.build.outcome == 'success'
         uses: softprops/action-gh-release@v2
         with:
           files: |
