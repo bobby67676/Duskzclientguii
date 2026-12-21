@@ -1,0 +1,7 @@
+DuskZ Client Stage 2
+
+Source archives reviewed as architectural references:
+- Mochi source archive: credits.txt from the original archive must be consulted before redistributing any directly derived Mochi code.
+- Anubis source archive: GPL-3.0-only. No Anubis application source files are copied into this DuskZ Stage 2 foundation. The Gradle wrapper is included for build tooling only.
+
+DuskZ Stage 2 implementation: newly authored for DuskZ.
