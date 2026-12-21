@@ -26,7 +26,7 @@ jobs:
         if: failure()
         working-directory: duskz-client
         run: |
-          tail -100 build-output.log | while IFS= read -r line; do echo "::error::$line"; done
+          python3 -c 'from pathlib import Path; s=Path("build-output.log").read_text()[-25000:]; print("::error::" + s.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))' 
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
