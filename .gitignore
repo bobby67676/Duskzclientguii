@@ -1,0 +1,22 @@
+# Gradle / Fabric Loom
+.gradle/
+build/
+out/
+run/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# Built mod JARs are published as GitHub Release assets, not committed.
+# (The Gradle wrapper jar itself must stay tracked.)
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
